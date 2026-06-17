@@ -325,7 +325,20 @@ ${topicStr}
       body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 2000, messages: [{ role: 'user', content: prompt }] })
     });
     const data = await res.json();
-    if (data.error) throw new Error(data.error);
+
+    // 详细错误诊断
+    if (data.error) {
+      const errMsg = typeof data.error === 'string' ? data.error : JSON.stringify(data.error, null, 2);
+      throw new Error(errMsg);
+    }
+    if (data.type === 'error') {
+      const detail = data.error?.message || JSON.stringify(data, null, 2);
+      throw new Error('Anthropic 返回错误：' + detail);
+    }
+    if (!data.content) {
+      throw new Error('返回数据异常：' + JSON.stringify(data, null, 2));
+    }
+
     const full = data.content.map(i => i.text||'').join('\n');
     const articleMatch = full.match(/===ARTICLE===\s*([\s\S]*?)===KEYWORDS===/);
     const kwMatch = full.match(/===KEYWORDS===\s*([\s\S]*?)$/);
@@ -346,7 +359,18 @@ ${topicStr}
     resultWrap.style.display = 'block';
   } catch(err) {
     loadingEl.classList.remove('show');
-    document.getElementById('outputText').textContent = '生成出错：' + err.message;
+    const errText = err.message || String(err);
+    let hint = '';
+    if (errText.includes('ANTHROPIC_API_KEY') || errText.includes('未配置')) {
+      hint = '\n\n👉 解决方法：请到 Vercel → Settings → Environment Variables，添加 ANTHROPIC_API_KEY，然后重新部署。';
+    } else if (errText.includes('401') || errText.includes('authentication')) {
+      hint = '\n\n👉 解决方法：API Key 无效或已过期，请到 console.anthropic.com 重新生成 Key。';
+    } else if (errText.includes('429') || errText.includes('rate')) {
+      hint = '\n\n👉 解决方法：请求太频繁，请等待1分钟后重试。';
+    } else if (errText.includes('credit') || errText.includes('balance') || errText.includes('402')) {
+      hint = '\n\n👉 解决方法：账户额度不足，请到 console.anthropic.com 充值。';
+    }
+    document.getElementById('outputText').textContent = '⚠️ 生成出错\n\n错误信息：' + errText + hint;
     resultWrap.style.display = 'block';
   }
   genBtn.disabled = false;
