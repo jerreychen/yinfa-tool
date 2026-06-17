@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>银发百宝箱 · 推文生成器</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #1D9E75; --green-dark: #0F6E56; --green-light: #E1F5EE; --green-text: #085041;
+    --purple-light: #EEEDFE; --purple: #7F77DD; --purple-text: #3C3489;
+    --radius: 10px; --radius-sm: 6px;
+    --border: #e5e7eb; --bg: #f9fafb; --card: #fff;
+    --text: #1a1a1a; --text2: #6b7280; --text3: #9ca3af;
+  }
+  body { font-family: 'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .header { background: #fff; border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
+  .header-icon { width: 36px; height: 36px; background: var(--green-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--green); font-size: 20px; }
+  .header h1 { font-size: 17px; font-weight: 600; color: var(--text); }
+  .header p { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .badge { font-size: 11px; background: var(--green-light); color: var(--green-text); padding: 2px 8px; border-radius: 20px; margin-left: 8px; font-weight: 400; }
+  .container { max-width: 780px; margin: 0 auto; padding: 24px 16px 60px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 14px; }
+  .section-label { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 10px; display: flex; align-items: center; gap: 5px; }
+  .cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  @media(min-width:480px){ .cats { grid-template-columns: repeat(6, 1fr); } }
+  .cat-btn { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 6px; text-align: center; cursor: pointer; background: #fff; color: var(--text); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 5px; transition: all 0.15s; user-select: none; }
+  .cat-btn i { font-size: 22px; color: var(--text2); }
+  .cat-btn:hover { background: var(--green-light); border-color: var(--green); }
+  .cat-btn.active { border: 2px solid var(--green); background: var(--green-light); color: var(--green-text); font-weight: 500; }
+  .cat-btn.active i { color: var(--green); }
+  .fmts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .fmt-btn { border: 1px solid var(--border); border-radius: 20px; padding: 6px 16px; cursor: pointer; background: #fff; color: var(--text2); font-size: 13px; transition: all 0.15s; }
+  .fmt-btn:hover { background: var(--purple-light); border-color: var(--purple); }
+  .fmt-btn.active { background: var(--purple-light); border-color: var(--purple); color: var(--purple-text); font-weight: 500; }
+  textarea { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 14px; font-family: inherit; color: var(--text); background: #fff; resize: vertical; min-height: 72px; outline: none; transition: border 0.15s; }
+  textarea:focus { border-color: var(--green); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--text2); }
+  select { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; font-size: 13px; color: var(--text); background: #fff; outline: none; cursor: pointer; width: 100%; transition: border 0.15s; }
+  select:focus { border-color: var(--green); }
+  .gen-btn { width: 100%; padding: 14px; border-radius: var(--radius); border: none; background: var(--green); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s; margin-bottom: 20px; }
+  .gen-btn:hover { background: var(--green-dark); transform: translateY(-1px); }
+  .gen-btn:disabled { background: #d1d5db; cursor: not-allowed; transform: none; }
+
+  /* output */
+  .output { display: none; }
+  .output.show { display: block; }
+  .loading { display: none; align-items: center; justify-content: center; gap: 12px; padding: 32px; color: var(--text2); font-size: 14px; }
+  .loading.show { display: flex; }
+  .dots { display: flex; gap: 5px; }
+  .dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: bounce 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; }
+  .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-7px)} }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab { padding: 9px 16px; font-size: 13px; cursor: pointer; color: var(--text2); border-bottom: 2px solid transparent; display: flex; align-items: center; gap: 5px; transition: all 0.15s; }
+  .tab:hover { color: var(--green); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); font-weight: 500; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .text-out { font-size: 14px; line-height: 1.9; color: var(--text); white-space: pre-wrap; min-height: 100px; }
+
+  .phone-frame { background: #f0f0f0; border-radius: 12px; padding: 10px; }
+  .phone-bar { background: #fff; border-radius: 8px 8px 0 0; padding: 10px 14px; font-size: 12px; color: #999; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #eee; }
+  .phone-body { background: #fff; border-radius: 0 0 8px 8px; max-height: 520px; overflow-y: auto; }
+
+  .kw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .kw-card { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; background: #fafafa; }
+  .kw-head { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
+  .kw-pos { font-size: 11px; color: var(--text3); background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; display: inline-block; margin-bottom: 8px; }
+  .kw-links a { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--green); text-decoration: none; padding: 3px 0; }
+  .kw-links a:hover { text-decoration: underline; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .act-btn { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 14px; background: #fff; color: var(--text2); font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: all 0.15s; font-family: inherit; }
+  .act-btn:hover { background: var(--bg); color: var(--text); border-color: #ccc; }
+  .act-btn.primary { background: var(--green-light); color: var(--green-text); border-color: var(--green); }
+  .act-btn.primary:hover { background: var(--green); color: #fff; }
+
+  .tip { font-size: 12px; color: var(--text3); background: #fffbea; border: 1px solid #fde68a; border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 14px; display: flex; gap: 7px; align-items: flex-start; }
+  .tip i { color: #d97706; flex-shrink: 0; margin-top: 1px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon"><i class="ti ti-news"></i></div>
+  <div>
+    <h1>银发百宝箱 · 推文生成器 <span class="badge">免费部署版</span></h1>
+    <p>专为老年人公众号打造 · 生成推文 + 手机排版 + 配图建议</p>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="tip">
+    <i class="ti ti-info-circle"></i>
+    <span>每天选好分类和主题，一键生成3篇推文内容，复制到公众号后台即可。排版HTML可直接粘贴到编辑器源码模式。</span>
+  </div>
+
+  <!-- 分类 -->
+  <div class="card">
+    <div class="section-label"><i class="ti ti-layout-grid"></i> 内容分类</div>
+    <div class="cats" id="catGrid">
+      <div class="cat-btn active" data-cat="养生健康"><i class="ti ti-heart-plus"></i>养生健康</div>
+      <div class="cat-btn" data-cat="生活妙招"><i class="ti ti-bulb"></i>生活妙招</div>
+      <div class="cat-btn" data-cat="科技教学"><i class="ti ti-device-mobile"></i>科技教学</div>
+      <div class="cat-btn" data-cat="品质养老"><i class="ti ti-home-heart"></i>品质养老</div>
+      <div class="cat-btn" data-cat="心灵情感"><i class="ti ti-mood-smile"></i>心灵情感</div>
+      <div class="cat-btn" data-cat="饮食营养"><i class="ti ti-salad"></i>饮食营养</div>
+    </div>
+
+    <div class="section-label"><i class="ti ti-file-description"></i> 文章类型</div>
+    <div class="fmts" id="fmtGroup">
+      <div class="fmt-btn active" data-fmt="科普干货">科普干货</div>
+      <div class="fmt-btn" data-fmt="步骤教程">步骤教程</div>
+      <div class="fmt-btn" data-fmt="故事感悟">故事感悟</div>
+      <div class="fmt-btn" data-fmt="节气/节日">节气/节日</div>
+      <div class="fmt-btn" data-fmt="产品推荐">产品推荐</div>
+    </div>
+
+    <div class="section-label"><i class="ti ti-pencil"></i> 主题描述（可选，不填则AI自动选题）</div>
+    <textarea id="topic" placeholder="例如：教爸妈用微信视频通话，或夏天老人如何防暑..."></textarea>
+  </div>
+
+  <!-- 参数 -->
+  <div class="card">
+    <div class="row2">
+      <div class="field">
+        <label>文章长度</label>
+        <select id="length">
+          <option value="短">短篇（600字内）</option>
+          <option value="中" selected>中篇（800-1200字）</option>
+          <option value="长">长篇（1500字+）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>写作风格</label>
+        <select id="style">
+          <option value="亲切温暖" selected>亲切温暖（邻居聊天感）</option>
+          <option value="权威专业">权威专业（医生/专家感）</option>
+          <option value="轻松幽默">轻松幽默（带小趣味）</option>
+          <option value="深情感人">深情感人（有温度有故事）</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <button class="gen-btn" id="genBtn" onclick="generate()">
+    <i class="ti ti-sparkles"></i> 一键生成推文 + 排版 + 配图建议
+  </button>
+
+  <!-- 输出 -->
+  <div class="output" id="output">
+    <div class="card">
+      <div class="loading" id="loadingEl">
+        <div class="dots"><span></span><span></span><span></span></div>
+        <span id="loadingMsg">AI 正在撰写中...</span>
+      </div>
+
+      <div id="resultWrap" style="display:none;">
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('text')"><i class="ti ti-file-text"></i> 纯文本</div>
+          <div class="tab" onclick="switchTab('preview')"><i class="ti ti-device-mobile"></i> 手机预览</div>
+          <div class="tab" onclick="switchTab('images')"><i class="ti ti-photo"></i> 配图建议</div>
+        </div>
+
+        <div class="tab-panel active" id="panel-text">
+          <div class="text-out" id="outputText"></div>
+        </div>
+        <div class="tab-panel" id="panel-preview">
+          <div class="phone-frame">
+            <div class="phone-bar"><i class="ti ti-brand-wechat"></i> 微信公众号 · 手机预览</div>
+            <div class="phone-body" id="previewBody"></div>
+          </div>
+        </div>
+        <div class="tab-panel" id="panel-images">
+          <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">以下图库均免费可商用，点击直接跳转搜索页面</p>
+          <div class="kw-grid" id="kwGrid"></div>
+        </div>
+
+        <div class="actions">
+          <button class="act-btn primary" onclick="copyText()"><i class="ti ti-copy"></i> 复制全文</button>
+          <button class="act-btn" onclick="copyHTML()"><i class="ti ti-code"></i> 复制排版HTML</button>
+          <button class="act-btn" onclick="generate()"><i class="ti ti-refresh"></i> 重新生成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedCat = '养生健康';
+let selectedFmt = '科普干货';
+let rawText = '';
+let htmlContent = '';
+let imageKeywords = [];
+
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedCat = btn.dataset.cat;
+  };
+});
+document.querySelectorAll('.fmt-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.fmt-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedFmt = btn.dataset.fmt;
+  };
+});
+
+function switchTab(name) {
+  const names = ['text','preview','images'];
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i]===name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+}
+
+const catGuides = {
+  '养生健康':'中医养生、经络穴位、季节调养、慢性病管理、日常保健习惯',
+  '生活妙招':'家务小技巧、收纳整理、省钱妙招、日常实用小知识',
+  '科技教学':'手机/平板操作教程、微信使用、网购指南、防骗指南，步骤要极其详细清晰',
+  '品质养老':'居家环境、旅行出行、老年兴趣爱好、晚年生活品质',
+  '心灵情感':'亲子关系、夕阳情感、人生感悟、心理健康',
+  '饮食营养':'老年人食谱、食材功效、饮食禁忌、营养搭配'
+};
+const fmtGuides = {
+  '科普干货':'以实用知识点为主，用数字列出要点',
+  '步骤教程':'分步骤说明，每步配简单说明，老年人能跟着做',
+  '故事感悟':'用小故事开头，引出主题，结尾温暖总结',
+  '节气/节日':'结合传统文化，介绍节气养生或节日习俗',
+  '产品推荐':'真诚介绍产品特点和使用方法，站在老年人角度说好处'
+};
+const colorMap = {
+  '养生健康':'#E8F5E9','生活妙招':'#FFF8E1','科技教学':'#E3F2FD',
+  '品质养老':'#FCE4EC','心灵情感':'#F3E5F5','饮食营养':'#FFF3E0'
+};
+const accentMap = {
+  '养生健康':'#2E7D32','生活妙招':'#F57F17','科技教学':'#1565C0',
+  '品质养老':'#880E4F','心灵情感':'#6A1B9A','饮食营养':'#E65100'
+};
+
+function buildHTML(text, cat) {
+  const bg = colorMap[cat]||'#F5F5F5';
+  const accent = accentMap[cat]||'#333';
+  const lines = text.split('\n');
+  let html = `<div style="font-family:'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:16px;line-height:1.9;color:#333;padding:0 16px 24px;">`;
+  let inList = false;
+  for (let i=0;i<lines.length;i++) {
+    const line = lines[i].trim();
+    if (!line) { if(inList){html+='</ul>';inList=false;} html+='<div style="height:8px;"></div>'; continue; }
+    if (i===0) {
+      html+=`<div style="background:${bg};border-left:4px solid ${accent};padding:16px 14px;margin:0 -16px 20px;border-radius:0 0 12px 12px;"><div style="font-size:20px;font-weight:bold;color:${accent};line-height:1.4;">${line}</div></div>`;
+    } else if (/^[【\[#]/.test(line)||/^第[一二三四五六七八九十\d]+[步条点：:]/.test(line)) {
+      if(inList){html+='</ul>';inList=false;}
+      html+=`<div style="font-size:17px;font-weight:bold;color:${accent};margin:18px 0 8px;padding-left:10px;border-left:3px solid ${accent};">${line}</div>`;
+    } else if (/^[✅❤️💡✨🌿🍵👴👵⚠️🔔📱💊🏃🎯🌸]/.test(line)||/^[•·\-]\s/.test(line)) {
+      if(!inList){html+='<ul style="padding-left:0;list-style:none;margin:6px 0;">';inList=true;}
+      html+=`<li style="padding:6px 0;border-bottom:0.5px solid #f0f0f0;">${line}</li>`;
+    } else if (/^【转发/.test(line)||/转发给/.test(line)) {
+      if(inList){html+='</ul>';inList=false;}
+      html+=`<div style="background:${bg};border-radius:10px;padding:12px 14px;margin:16px 0 0;font-size:14px;color:${accent};text-align:center;">${line}</div>`;
+    } else {
+      if(inList){html+='</ul>';inList=false;}
+      html+=`<p style="margin:6px 0;">${line}</p>`;
+    }
+  }
+  if(inList) html+='</ul>';
+  html+=`<div style="text-align:center;margin-top:24px;padding-top:14px;border-top:1px solid #eee;font-size:12px;color:#bbb;">— 银发百宝箱 —</div></div>`;
+  return html;
+}
+
+async function generate() {
+  const topic = document.getElementById('topic').value.trim();
+  const length = document.getElementById('length').value;
+  const style = document.getElementById('style').value;
+  const genBtn = document.getElementById('genBtn');
+  const output = document.getElementById('output');
+  const loadingEl = document.getElementById('loadingEl');
+  const loadingMsg = document.getElementById('loadingMsg');
+  const resultWrap = document.getElementById('resultWrap');
+
+  genBtn.disabled = true;
+  output.classList.add('show');
+  loadingEl.classList.add('show');
+  resultWrap.style.display = 'none';
+  switchTab('text');
+  loadingMsg.textContent = 'AI 正在撰写推文...';
+
+  const topicStr = topic ? `主题方向：${topic}` : `请自行选择${selectedCat}领域一个实用热门话题`;
+  const prompt = `你是"银发百宝箱"公众号资深编辑，专服务55岁以上中国老年人群体。
+
+请生成一篇微信公众号推文。
+
+内容分类：${selectedCat}（${catGuides[selectedCat]}）
+文章类型：${selectedFmt}（${fmtGuides[selectedFmt]}）
+${topicStr}
+文章长度：${length}篇
+写作风格：${style}
+
+写作要求：
+1. 标题有吸引力，可用数字或疑问句
+2. 开头贴近老年人生活场景，迅速共鸣
+3. 大白话，多用"咱们""大家""爸妈"，适当用emoji（❤️✅💡👴👵等），小标题分段
+4. 结尾温暖收尾，加【转发提示】一句话
+
+严格按以下格式返回，不加任何额外说明：
+
+===ARTICLE===
+（完整推文，从标题开始）
+===KEYWORDS===
+[{"zh":"中文关键词","en":"English keyword","pos":"建议放置位置"},{"zh":"...","en":"...","pos":"..."},{"zh":"...","en":"...","pos":"..."},{"zh":"...","en":"...","pos":"..."}]`;
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 2000, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    const full = data.content.map(i => i.text||'').join('\n');
+    const articleMatch = full.match(/===ARTICLE===\s*([\s\S]*?)===KEYWORDS===/);
+    const kwMatch = full.match(/===KEYWORDS===\s*([\s\S]*?)$/);
+    rawText = articleMatch ? articleMatch[1].trim() : full;
+    document.getElementById('outputText').textContent = rawText;
+
+    loadingMsg.textContent = '正在生成手机排版...';
+    htmlContent = buildHTML(rawText, selectedCat);
+    document.getElementById('previewBody').innerHTML = htmlContent;
+
+    loadingMsg.textContent = '整理配图建议...';
+    imageKeywords = [];
+    if (kwMatch) {
+      try { imageKeywords = JSON.parse(kwMatch[1].trim().replace(/```json|```/g,'').trim()); } catch(e){}
+    }
+    renderKeywords();
+    loadingEl.classList.remove('show');
+    resultWrap.style.display = 'block';
+  } catch(err) {
+    loadingEl.classList.remove('show');
+    document.getElementById('outputText').textContent = '生成出错：' + err.message;
+    resultWrap.style.display = 'block';
+  }
+  genBtn.disabled = false;
+}
+
+function renderKeywords() {
+  const grid = document.getElementById('kwGrid');
+  grid.innerHTML = '';
+  if (!imageKeywords.length) { grid.innerHTML='<p style="color:#9ca3af;font-size:13px;">暂无配图建议</p>'; return; }
+  imageKeywords.forEach(kw => {
+    const enEnc = encodeURIComponent(kw.en);
+    const zhEnc = encodeURIComponent(kw.zh);
+    const card = document.createElement('div');
+    card.className = 'kw-card';
+    card.innerHTML = `<div class="kw-head"><i class="ti ti-photo" style="color:var(--green);font-size:16px;"></i>${kw.zh}</div>
+      <div class="kw-pos">📍 ${kw.pos}</div>
+      <div class="kw-links">
+        <a href="https://unsplash.com/s/photos/${enEnc}" target="_blank"><i class="ti ti-external-link" style="font-size:12px;"></i>Unsplash · "${kw.en}"</a>
+        <a href="https://www.pexels.com/search/${enEnc}/" target="_blank"><i class="ti ti-external-link" style="font-size:12px;"></i>Pexels · "${kw.en}"</a>
+        <a href="https://pixabay.com/images/search/${zhEnc}/" target="_blank"><i class="ti ti-external-link" style="font-size:12px;"></i>Pixabay · "${kw.zh}"</a>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function copyText() {
+  navigator.clipboard.writeText(rawText).then(() => {
+    const btn = event.target.closest('button');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="ti ti-check"></i> 已复制！';
+    setTimeout(() => btn.innerHTML = orig, 2000);
+  });
+}
+function copyHTML() {
+  navigator.clipboard.writeText(htmlContent).then(() => {
+    const btn = event.target.closest('button');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="ti ti-check"></i> HTML已复制！';
+    setTimeout(() => btn.innerHTML = orig, 2000);
+  });
+}
+</script>
+</body>
+</html>
